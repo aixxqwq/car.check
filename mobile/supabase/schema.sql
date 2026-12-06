@@ -101,3 +101,10 @@ create policy "orders: mechanic reads new in city"
 create policy "orders: admin reads all"
   on public.orders for select
   using (public.is_admin());
+
+-- ---------- Права для вошедших пользователей ----------
+-- Новые проекты Supabase не выдают права на таблицы автоматически.
+-- Что именно можно читать и менять, всё равно решают политики RLS выше.
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, update on public.orders to authenticated;
+grant execute on function public.is_admin() to authenticated;
