@@ -1,9 +1,11 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Chip, ErrorText, Field, Section, palette } from '@/components/form';
+import { Button, Chip, ErrorText, Field, Icon, Screen, Section, type IconName } from '@/components/ui';
+import { colors, radius, space, type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { HOME } from '@/lib/routes';
 import { CITIES } from '@/lib/cities';
 import { supabase } from '@/lib/supabase';
 import type { Role } from '@/lib/types';
@@ -28,7 +30,7 @@ export default function OnboardingScreen() {
   const [error, setError] = useState('');
 
   if (!session) return <Redirect href="/sign-in" />;
-  if (profile) return <Redirect href="/" />;
+  if (profile) return <Redirect href={HOME} />;
 
   async function save() {
     setError('');
@@ -40,14 +42,18 @@ export default function OnboardingScreen() {
     if (!consent) return setError('Без согласия на обработку данных регистрация невозможна.');
 
     setLoading(true);
+    const userId = session!.user.id;
     const { error: insertError } = await supabase.from('profiles').insert({
-      id: session!.user.id,
+      id: userId,
       role,
       full_name: fullName.trim(),
       city,
       phone: normalizedPhone,
       personal_data_consent_at: new Date().toISOString(),
     });
+    if (!insertError && role === 'mechanic') {
+      await supabase.from('mechanic_profiles').insert({ id: userId });
+    }
     if (insertError) {
       setLoading(false);
       setError('Не удалось сохранить профиль. Попробуйте ещё раз.');
@@ -55,22 +61,24 @@ export default function OnboardingScreen() {
     }
     await refreshProfile();
     setLoading(false);
-    router.replace('/');
+    router.replace(HOME);
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+    <Screen>
       <Section title="Кто вы?">
         <View style={styles.roles}>
           <RoleCard
+            icon="car"
             title="Покупаю авто"
-            text="Хочу вызвать механика для проверки машины"
+            text="Вызвать механика для проверки"
             selected={role === 'customer'}
             onPress={() => setRole('customer')}
           />
           <RoleCard
+            icon="construct"
             title="Я механик"
-            text="Хочу получать заказы на проверку авто"
+            text="Получать заказы на проверку"
             selected={role === 'mechanic'}
             onPress={() => setRole('mechanic')}
           />
@@ -85,6 +93,7 @@ export default function OnboardingScreen() {
         keyboardType="phone-pad"
         autoComplete="tel"
         placeholder="+7 7XX XXX XX XX"
+        hint="Виден второй стороне только после того, как механик выбран для заказа."
       />
 
       <Section title="Город">
@@ -101,27 +110,29 @@ export default function OnboardingScreen() {
         onPress={() => setConsent(!consent)}
         style={styles.consent}>
         <View style={[styles.checkbox, consent && styles.checkboxChecked]}>
-          {consent ? <Text style={styles.checkmark}>✓</Text> : null}
+          {consent ? <Icon name="checkmark" size={16} color={colors.onPrimary} /> : null}
         </View>
-        <Text style={styles.consentText}>
-          Я согласен(на) на сбор и обработку моих персональных данных (имя, телефон, город, а для
-          механиков — геолокация во время выполнения заказа) в соответствии с Законом РК «О
-          персональных данных и их защите».
+        <Text style={[type.small, styles.flex]}>
+          Я согласен(на) на сбор и обработку моих персональных данных (имя, телефон, город; для механиков —
+          геолокация во время заказа; переписка в чате заказа, которую администрация может просматривать для
+          безопасности) в соответствии с Законом РК «О персональных данных и их защите».
         </Text>
       </Pressable>
 
       <ErrorText>{error}</ErrorText>
-      <Button title="Сохранить" onPress={save} loading={loading} />
-    </ScrollView>
+      <Button title="Продолжить" onPress={save} loading={loading} icon="arrow-forward" />
+    </Screen>
   );
 }
 
 function RoleCard({
+  icon,
   title,
   text,
   selected,
   onPress,
 }: {
+  icon: IconName;
   title: string;
   text: string;
   selected: boolean;
@@ -133,39 +144,49 @@ function RoleCard({
       accessibilityState={{ selected }}
       onPress={onPress}
       style={[styles.roleCard, selected && styles.roleCardSelected]}>
-      <Text style={styles.roleTitle}>{title}</Text>
-      <Text style={styles.roleText}>{text}</Text>
+      <View style={[styles.roleIcon, selected && styles.roleIconSelected]}>
+        <Icon name={icon} size={22} color={selected ? colors.onPrimary : colors.primary} />
+      </View>
+      <Text style={type.heading}>{title}</Text>
+      <Text style={type.small}>{text}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, gap: 20, paddingBottom: 48 },
-  roles: { flexDirection: 'row', gap: 12 },
+  flex: { flex: 1 },
+  roles: { flexDirection: 'row', gap: space.md },
   roleCard: {
     flex: 1,
-    padding: 14,
-    borderRadius: 14,
+    padding: space.lg,
+    borderRadius: radius.lg,
     borderWidth: 1.5,
-    borderColor: palette.border,
-    gap: 6,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    gap: space.sm,
   },
-  roleCardSelected: { borderColor: palette.primary, backgroundColor: '#EEF3FF' },
-  roleTitle: { fontSize: 16, fontWeight: '700', color: palette.text },
-  roleText: { fontSize: 13, color: palette.muted, lineHeight: 18 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  consent: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  roleCardSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  roleIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  roleIconSelected: { backgroundColor: colors.primary },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  consent: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   checkbox: {
     width: 24,
     height: 24,
-    borderRadius: 6,
+    borderRadius: 7,
     borderWidth: 1.5,
-    borderColor: palette.border,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
   },
-  checkboxChecked: { backgroundColor: palette.primary, borderColor: palette.primary },
-  checkmark: { color: palette.primaryText, fontWeight: '700' },
-  consentText: { flex: 1, fontSize: 13, color: palette.muted, lineHeight: 19 },
+  checkboxChecked: { backgroundColor: colors.primary, borderColor: colors.primary },
 });

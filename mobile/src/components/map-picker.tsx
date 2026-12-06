@@ -3,7 +3,8 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, type MapPressEvent } from 'react-native-maps';
 
-import { Button, palette } from '@/components/form';
+import { Button } from '@/components/ui';
+import { colors, radius } from '@/constants/theme';
 import type { City } from '@/lib/cities';
 
 export type LatLng = { latitude: number; longitude: number };
@@ -35,9 +36,7 @@ export function MapPicker({
         setError('Нет доступа к геолокации. Отметьте точку на карте вручную.');
         return;
       }
-      const position = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const point = { latitude: position.coords.latitude, longitude: position.coords.longitude };
       select(point);
       mapRef.current?.animateToRegion({ ...point, latitudeDelta: 0.01, longitudeDelta: 0.01 }, 400);
@@ -60,11 +59,11 @@ export function MapPicker({
           longitudeDelta: 0.15,
         }}
         onPress={(e: MapPressEvent) => select(e.nativeEvent.coordinate)}>
-        {value ? <Marker coordinate={value} /> : null}
+        {value ? <Marker coordinate={value} pinColor={colors.primary} /> : null}
       </MapView>
       <Text style={styles.hint}>Нажмите на карту, где стоит машина.</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Button variant="secondary" title="📍 Моё местоположение" onPress={locateMe} loading={locating} />
+      <Button variant="secondary" icon="locate" title="Моё местоположение" onPress={locateMe} loading={locating} />
     </View>
   );
 }
@@ -82,7 +81,7 @@ export async function addressFromPoint(point: LatLng): Promise<string> {
 
 const styles = StyleSheet.create({
   wrapper: { gap: 8 },
-  map: { height: 260, borderRadius: 14, overflow: 'hidden' },
-  hint: { fontSize: 13, color: palette.muted },
-  error: { fontSize: 13, color: palette.danger },
+  map: { height: 260, borderRadius: radius.lg, overflow: 'hidden' },
+  hint: { fontSize: 13, color: colors.muted },
+  error: { fontSize: 13, color: colors.danger },
 });

@@ -1,10 +1,12 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Chip, ErrorText, Field, Section, palette } from '@/components/form';
 import { MapPicker, addressFromPoint, type LatLng } from '@/components/map-picker';
+import { Button, Chip, ErrorText, Field, Notice, Section } from '@/components/ui';
+import { colors, space } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { HOME } from '@/lib/routes';
 import { findCity } from '@/lib/cities';
 import { supabase } from '@/lib/supabase';
 
@@ -29,6 +31,8 @@ function dayLabel(day: Date, index: number) {
 export default function NewOrderScreen() {
   const { session, profile } = useAuth();
   const city = findCity(profile?.city);
+  // Заявка из каталога: конкретный механик приглашён и увидит пометку «Вас пригласили».
+  const { mechanicId, mechanicName } = useLocalSearchParams<{ mechanicId?: string; mechanicName?: string }>();
 
   const days = useMemo(() => {
     const today = startOfDay(new Date());
@@ -52,8 +56,8 @@ export default function NewOrderScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  if (!session || !profile) return <Redirect href="/" />;
-  if (profile.role !== 'customer') return <Redirect href="/" />;
+  if (!session || !profile) return <Redirect href={HOME} />;
+  if (profile.role !== 'customer') return <Redirect href={HOME} />;
 
   const price = Number(priceText.replace(/\D/g, ''));
 
@@ -98,18 +102,25 @@ export default function NewOrderScreen() {
       scheduled_at: scheduledAt.toISOString(),
       price,
       comment: comment.trim() || null,
+      invited_mechanic_id: mechanicId || null,
     });
     setLoading(false);
     if (insertError) {
       setError('Не удалось создать заявку. Проверьте данные и попробуйте снова.');
       return;
     }
-    router.back();
+    router.dismissTo(HOME);
   }
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.flex} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        {mechanicId ? (
+          <Notice>
+            Заявку увидит механик {mechanicName ?? ''} с пометкой «Вас пригласили». Другие механики города тоже смогут
+            откликнуться.
+          </Notice>
+        ) : null}
         <Section title="Машина">
           <Field
             label="Марка, модель, год"
@@ -199,17 +210,17 @@ export default function NewOrderScreen() {
         />
 
         <ErrorText>{error}</ErrorText>
-        <Button title="Опубликовать заявку" onPress={submit} loading={loading} />
+        <Button title="Опубликовать заявку" icon="paper-plane" onPress={submit} loading={loading} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  container: { padding: 20, gap: 24, paddingBottom: 48 },
+  flex: { flex: 1, backgroundColor: colors.background },
+  container: { padding: space.lg, gap: space.xxl, paddingBottom: 48 },
   row: { gap: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  muted: { color: palette.muted, fontSize: 14 },
+  muted: { color: colors.muted, fontSize: 14 },
   comment: { minHeight: 90, textAlignVertical: 'top' },
 });
